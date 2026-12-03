@@ -3,16 +3,12 @@
 #include "gb.h"
 #include "SharedBool.h"
 #include "TextureBuffer.h"
+#include <atomic>
 #include <thread>
 #include <chrono>
 #include "3d.h"
 
 Cartridge* cart = new Cartridge();
-
-// Wrapper function for atexit
-void saveAtExit() {
-	cart->save();
-}
 
 //Fills texture buffer with default green color
 void resetTexBuffer(TextureBuffer* emuScreenTexBuffer) {
@@ -31,7 +27,6 @@ void resetTexBuffer(TextureBuffer* emuScreenTexBuffer) {
 int main(int argc, char* argv[]) {
 	//TODO: cleanup SDL in APU, PPU and IO
 	atexit(SDL_Quit);
-	atexit(saveAtExit);
 
 	//TextureBuffer used by the emulator and 3d renderer
 	TextureBuffer emuScreenTexBuffer;
@@ -46,9 +41,12 @@ int main(int argc, char* argv[]) {
 	isPowerOn.value = false;
 
 
+	//Set when the 3d window closes
+	std::atomic<bool> quit = false;
+
 	// Emulator thread
 	std::thread emu([&]() {
-		while (true) {
+		while (!quit) {
 			if (isPowerOn.value) {
 
 				//Allocate Cartridge and GB on heap since they are large	
@@ -61,7 +59,7 @@ int main(int argc, char* argv[]) {
 				resetTexBuffer(&emuScreenTexBuffer);
 			}
 			else {
-				std::this_thread::sleep_for(std::chrono::milliseconds(500));
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
 			}
 		}
 	});
@@ -70,8 +68,14 @@ int main(int argc, char* argv[]) {
 	std::thread renderer([&]() {
 		run3d(&emuScreenTexBuffer, &isPowerOn);
 	});
-
-	emu.join();
 	renderer.join();
+
+	//Window closed: power off so the running game saves and stops, then end the emulator thread
+	{
+		std::lock_guard<std::mutex> lock(isPowerOn.mutex);
+		isPowerOn.value = false;
+	}
+	quit = true;
+	emu.join();
 	return 0;
 }

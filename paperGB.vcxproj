@@ -95,18 +95,22 @@
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
-  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Label="UserMacros">
+    <!-- uberarchive.lib is pure material data. Every configuration links the release (mt) copy
+         because UBERARCHIVE_DEFAULT_SIZE in gltfio/materials/uberarchive.h matches only that build. -->
+    <FilamentLibs>filament.lib;backend.lib;bluegl.lib;bluevk.lib;filabridge.lib;filaflat.lib;utils.lib;geometry.lib;smol-v.lib;ibl.lib;ktxreader.lib;image.lib;gltfio_core.lib;$(ProjectDir)3d\filament\lib\x86_64\mt\uberarchive.lib;uberzlib.lib;dracodec.lib;meshoptimizer.lib;stb.lib;basis_transcoder.lib;zstd.lib;opengl32.lib;gdi32.lib;user32.lib;shlwapi.lib</FilamentLibs>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>C:\Users\spang\Desktop\Projects\paperGB\3d\bx\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bimg\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\include;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\.build\win64_vs2022\bin;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(ProjectDir)3d\filament\include;$(ProjectDir)3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(ProjectDir)3d\filament\lib\x86_64\mtd;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Rel|x64'">
-    <IncludePath>C:\Users\spang\Desktop\Projects\paperGB\3d\bx\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bimg\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\include;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\.build\win64_vs2022\bin;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(ProjectDir)3d\filament\include;$(ProjectDir)3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(ProjectDir)3d\filament\lib\x86_64\mtd;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <LibraryPath>C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\.build\win64_vs2022\binRelease;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
-    <IncludePath>C:\Users\spang\Desktop\Projects\paperGB\3d\bx\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bimg\include;C:\Users\spang\Desktop\Projects\paperGB\3d\bgfx\include;C:\Users\spang\Desktop\Projects\paperGB\3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(ProjectDir)3d\filament\lib\x86_64\mt;C:\Program Files\SDL2-2.32.10\lib\x64;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(ProjectDir)3d\filament\include;$(ProjectDir)3d;C:\Program Files\SDL2-2.32.10\include;$(IncludePath)</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -150,7 +154,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;BX_CONFIG_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
@@ -160,14 +164,19 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>SDL2.lib;SDL2main.lib;bgfxDebug.lib;bimgDebug.lib;bxDebug.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL2.lib;SDL2main.lib;$(FilamentLibs);%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>LIBCMT</IgnoreSpecificDefaultLibraries>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /i /e /q "$(ProjectDir)3d\assets" "$(OutDir)assets\"</Command>
+      <Message>Copy 3D assets</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Rel|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;_CONSOLE;BX_CONFIG_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <AdditionalOptions>/Zc:__cplusplus %(AdditionalOptions)</AdditionalOptions>
@@ -177,8 +186,13 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>SDL2.lib;SDL2main.lib;bgfxDebug.lib;bimgDebug.lib;bxDebug.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL2.lib;SDL2main.lib;$(FilamentLibs);%(AdditionalDependencies)</AdditionalDependencies>
+      <IgnoreSpecificDefaultLibraries>LIBCMT</IgnoreSpecificDefaultLibraries>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /i /e /q "$(ProjectDir)3d\assets" "$(OutDir)assets\"</Command>
+      <Message>Copy 3D assets</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -186,7 +200,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;BX_CONFIG_DEBUG=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <UseStandardPreprocessor>true</UseStandardPreprocessor>
@@ -197,11 +211,19 @@
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalDependencies>SDL2.lib;SDL2main.lib;bgfxRelease.lib;bimgRelease.lib;bxRelease.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>SDL2.lib;SDL2main.lib;$(FilamentLibs);%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalOptions>/ignore:4099 %(AdditionalOptions)</AdditionalOptions>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /y /i /e /q "$(ProjectDir)3d\assets" "$(OutDir)assets\"</Command>
+      <Message>Copy 3D assets</Message>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="3d\3d.cpp" />
+    <ClCompile Include="3d\Controls.cpp" />
+    <ClCompile Include="3d\GameboyModel.cpp" />
+    <ClCompile Include="3d\Lighting.cpp" />
+    <ClCompile Include="3d\Renderer3D.cpp" />
     <ClCompile Include="src\apu.cpp" />
     <ClCompile Include="src\cartridge.cpp" />
     <ClCompile Include="src\common.cpp" />
@@ -215,6 +237,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="3d\3d.h" />
+    <ClInclude Include="3d\Assets.h" />
+    <ClInclude Include="3d\Controls.h" />
+    <ClInclude Include="3d\GameboyModel.h" />
+    <ClInclude Include="3d\Lighting.h" />
     <ClInclude Include="src\apu.h" />
     <ClInclude Include="src\cartridge.h" />
     <ClInclude Include="src\common.h" />
@@ -226,6 +252,13 @@
     <ClInclude Include="src\SharedBool.h" />
     <ClInclude Include="src\TextureBuffer.h" />
     <ClInclude Include="src\timer.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <CustomBuild Include="3d\materials\emu_screen.mat">
+      <Command>"$(ProjectDir)3d\filament\bin\matc.exe" -p desktop -a opengl -o "$(ProjectDir)3d\assets\%(Filename).filamat" "%(FullPath)"</Command>
+      <Outputs>$(ProjectDir)3d\assets\%(Filename).filamat</Outputs>
+      <Message>Compiling material %(Filename).mat</Message>
+    </CustomBuild>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
