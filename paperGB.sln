@@ -11,6 +11,8 @@ Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
 		Debug|x86 = Debug|x86
+		No3D|x64 = No3D|x64
+		No3D|x86 = No3D|x86
 		Release|x64 = Release|x64
 		Release|x86 = Release|x86
 	EndGlobalSection
@@ -19,6 +21,10 @@ Global
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Debug|x64.Build.0 = Debug|x64
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Debug|x86.ActiveCfg = Debug|Win32
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Debug|x86.Build.0 = Debug|Win32
+		{5C6C3482-C945-4078-90FE-931C80DC87F2}.No3D|x64.ActiveCfg = No3D|x64
+		{5C6C3482-C945-4078-90FE-931C80DC87F2}.No3D|x64.Build.0 = No3D|x64
+		{5C6C3482-C945-4078-90FE-931C80DC87F2}.No3D|x86.ActiveCfg = No3D|x64
+		{5C6C3482-C945-4078-90FE-931C80DC87F2}.No3D|x86.Build.0 = No3D|x64
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Release|x64.ActiveCfg = Release|x64
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Release|x64.Build.0 = Release|x64
 		{5C6C3482-C945-4078-90FE-931C80DC87F2}.Release|x86.ActiveCfg = Release|Win32
@@ -27,6 +33,9 @@ Global
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Debug|x64.Build.0 = Debug|x64
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Debug|x86.ActiveCfg = Debug|Win32
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Debug|x86.Build.0 = Debug|Win32
+		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.No3D|x64.ActiveCfg = Debug|x64
+		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.No3D|x86.ActiveCfg = Release|Win32
+		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.No3D|x86.Build.0 = Release|Win32
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Release|x64.ActiveCfg = Release|x64
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Release|x64.Build.0 = Release|x64
 		{A215E81E-26E8-6037-D0C1-93AEEA42A4EF}.Release|x86.ActiveCfg = Release|Win32

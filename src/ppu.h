@@ -19,6 +19,8 @@ public:
 
 	TextureBuffer* emuScreenTexBuffer;
 	bool frame_done;
+	//Set when the SDL window is closed in NO_3D_MODE
+	bool window_closed = false;
 
 	//Can only write to bits 6-3
 	void lcd_status_write(uint8_t byte);

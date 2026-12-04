@@ -8,7 +8,28 @@
 #include <chrono>
 #include "3d.h"
 
+#ifdef NO_3D
+#define NOMINMAX
+#include <windows.h>
+#include <commdlg.h>
+#endif
+
 Cartridge* cart = new Cartridge();
+
+#ifdef NO_3D
+//Opens a file dialog to choose a ROM. Returns false if cancelled.
+bool promptForRom(char* path, DWORD pathSize) {
+	path[0] = '\0';
+	OPENFILENAMEA ofn = {};
+	ofn.lStructSize = sizeof(ofn);
+	ofn.lpstrFilter = "Game Boy ROMs (*.gb)\0*.gb\0All Files (*.*)\0*.*\0";
+	ofn.lpstrFile = path;
+	ofn.nMaxFile = pathSize;
+	ofn.lpstrTitle = "Select a ROM";
+	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
+	return GetOpenFileNameA(&ofn);
+}
+#endif
 
 //Fills texture buffer with default green color
 void resetTexBuffer(TextureBuffer* emuScreenTexBuffer) {
@@ -39,6 +60,26 @@ int main(int argc, char* argv[]) {
 	//Shared emulator power state
 	SharedBool isPowerOn;
 	isPowerOn.value = false;
+
+#ifdef NO_3D
+	//No 3D window: pick a ROM and run the emulator on this thread in the PPU's SDL window
+	char romPath[MAX_PATH];
+	if (argc > 1) {
+		strncpy_s(romPath, argv[1], _TRUNCATE);
+	}
+	else if (!promptForRom(romPath, MAX_PATH)) {
+		return 0;
+	}
+
+	if (!cart->load_rom(romPath)) {
+		return 1;
+	}
+	isPowerOn.value = true;
+	GB* gameboy = new GB(*cart, &emuScreenTexBuffer, &isPowerOn);
+	gameboy->run();
+	delete gameboy;
+	return 0;
+#endif
 
 
 	//Set when the 3d window closes

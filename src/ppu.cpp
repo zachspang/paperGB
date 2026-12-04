@@ -3,7 +3,12 @@
 #include "gb.h"
 
 //If true ppu will start up its own SDL window to display the emulator
+//Enabled by the No3D build configuration
+#ifdef NO_3D
+bool NO_3D_MODE = true;
+#else
 bool NO_3D_MODE = false;
+#endif
 
 PPU::PPU(GB* in_gb, TextureBuffer* in_tex_buffer) :
 	gb(in_gb),
@@ -481,6 +486,9 @@ void PPU::render_frame() {
 			SDL_RenderFillRect(renderer, &pixel);
 		}
 		SDL_PumpEvents();
+		if (SDL_QuitRequested()) {
+			window_closed = true;
+		}
 		SDL_RenderPresent(renderer);
 		SDL_RenderClear(renderer);
 	}

@@ -49,7 +49,7 @@ void GB::run() {
 	int frame_count = 0;
 	std::chrono::duration<double> frametime;
 
-	while (isPowerOn->value) {
+	while (isPowerOn->value && !ppu.window_closed) {
 		//Run CPU until PPU finishes a frame
 		while (!ppu.frame_done) {
 			cpu.tick();
