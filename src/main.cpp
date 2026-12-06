@@ -22,7 +22,7 @@ bool promptForRom(char* path, DWORD pathSize) {
 	path[0] = '\0';
 	OPENFILENAMEA ofn = {};
 	ofn.lStructSize = sizeof(ofn);
-	ofn.lpstrFilter = "Game Boy ROMs (*.gb)\0*.gb\0All Files (*.*)\0*.*\0";
+	ofn.lpstrFilter = "Game Boy ROMs (*.gb;*.gbc)\0*.gb;*.gbc\0All Files (*.*)\0*.*\0";
 	ofn.lpstrFile = path;
 	ofn.nMaxFile = pathSize;
 	ofn.lpstrTitle = "Select a ROM";

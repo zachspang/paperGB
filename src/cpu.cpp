@@ -21,24 +21,39 @@ void WordRegister::set_word(uint16_t value) {
 CPU::CPU(GB* in_gb) :
 	gb(in_gb)
 {
-    AF.high = 1;
-	AF.low = 0;
-    set_flag(Z, 1);
-    set_flag(H, 1);
-    set_flag(C, 1);
-	BC.high = 0;
-	BC.low = 0x13;
-	DE.high = 0;
-	DE.low = 0xD8;
-	HL.high = 1;
-	HL.low = 0x4D;
-	SP.word = 0xFFFE;
-	PC = 0x100;
-	ei_scheduled = 0;
-	interrupt_master_enable = 0;
-	interrupt_enable = 0;
-	interrupt_flag = 0xE1;
-	halted = false;
+    //TODO: Allow toggle for dmg mode with cgb enhanced games
+    if (gb->get_cgb_mode()) {
+        AF.high = 0x11;
+        AF.low = 0;
+        set_flag(Z, 1);
+        BC.high = 0;
+        BC.low = 0;
+        DE.high = 0xFF;
+        DE.low = 0x56;
+        HL.high = 0;
+        HL.low = 0x0D;
+    }
+    else {
+        AF.high = 1;
+        AF.low = 0;
+        set_flag(Z, 1);
+        set_flag(H, 1);
+        set_flag(C, 1);
+        BC.high = 0;
+        BC.low = 0x13;
+        DE.high = 0;
+        DE.low = 0xD8;
+        HL.high = 1;
+        HL.low = 0x4D;
+    }
+
+    SP.word = 0xFFFE;
+    PC = 0x100;
+    ei_scheduled = 0;
+    interrupt_master_enable = 0;
+    interrupt_enable = 0;
+    interrupt_flag = 0xE1;
+    halted = false;
 }
 
 void CPU::tick() {
@@ -63,12 +78,13 @@ void CPU::tick() {
             interrupt_addr = 0x58;
         }
         else if ((interrupt_enable & interrupt_flag & 0b10000) != 0) {
-            interrupt_flag &= 0b11111111;
+            interrupt_flag &= 0b11101111;
             interrupt_addr = 0x60;
         }
 
         if (interrupt_addr != 0) {
             halted = false;
+            gb->speed_switch_halt = 0;
 
             //Disable IME
             ei_scheduled = false;
@@ -88,13 +104,18 @@ void CPU::tick() {
         interrupt_master_enable = true;
     }
 
-	if (!halted) {
+	if (!halted && gb->speed_switch_halt == 0) {
 		//Read the byte at PC, Increment PC, then exectute the opcode it refers to
 		execute_opcode(gb->mmu.read(PC++));
 	}
 	else {
         gb->tick_other_components();
-        if ((interrupt_enable & interrupt_flag) != 0) {
+
+        if (gb->speed_switch_halt > 0) {
+            gb->speed_switch_halt--;
+        }
+
+        if ((interrupt_enable & interrupt_flag & 0b11111) != 0) {
             halted = false;
             //TODO: Implement the halt bug https://gbdev.io/pandocs/halt.html#halt-bug
         }
@@ -641,7 +662,23 @@ void CPU::SRL_mem(uint16_t addr) {
 }
 
 void CPU::STOP() {
-	NOP();
+    // Licensed games only use STOP for speed switching.
+    if (!(gb->get_cgb_mode() && (gb->KEY1 & 1))) return;
+
+    PC++; // skip the padding byte
+    gb->timer.reset_div();
+
+    gb->double_speed_enabled = !gb->double_speed_enabled;
+    gb->KEY1 &= ~0x01;
+
+    if (gb->double_speed_enabled) {
+        gb->KEY1 |= 0b10000000;
+    }
+    else {
+        gb->KEY1 &= 0b01111111;
+    }
+
+    gb->speed_switch_halt = 2050;
 }
 
 void CPU::SUB(uint8_t operand) {

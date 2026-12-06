@@ -11,6 +11,8 @@ public:
 
 	//Execute one cycle
 	void tick();
+
+	void reset_div();
 private:
 	//Pointer to GB object to call interrupts
 	GB* gb;

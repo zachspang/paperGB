@@ -50,3 +50,7 @@ void Timer::tick() {
 		}
 	}
 }
+
+void Timer::reset_div() {
+	DIV = 0;
+}

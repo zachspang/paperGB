@@ -162,6 +162,9 @@ uint8_t MMU::read_no_tick(uint16_t addr) {
 	else if (addr == 0xFF4B) {
 		return gb->ppu.win_x;
 	}
+	else if (addr == 0xFF4D) {
+		return gb->KEY1;
+	}
 	else if (addr >= 0xFF80 && addr <= 0xFFFE) {
 		return HRAM[addr - 0xFF80];
 	}
@@ -329,6 +332,9 @@ void MMU::write(uint16_t addr, uint8_t byte) {
 	}
 	else if (addr == 0xFF4B) {
 		gb->ppu.win_x = byte;
+	}
+	else if (addr == 0xFF4D) {
+		gb->KEY1 = byte;
 	}
 	else if (addr >= 0xFF80 && addr <= 0xFFFE) {
 		HRAM[addr - 0xFF80] = byte;

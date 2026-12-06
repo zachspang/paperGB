@@ -14,6 +14,8 @@ public:
 	//Load ROM from file
 	bool load_rom(char* filename);
 
+	bool cgb_mode;
+
 	//Save RAM to file
 	void save();
 

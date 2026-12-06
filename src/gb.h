@@ -11,8 +11,6 @@
 #include "TextureBuffer.h"
 #include "SharedBool.h"
 
-class CPU;
-
 class GB {
 public: 
 	friend class MMU;
@@ -27,10 +25,14 @@ public:
 	//Start emulator loop
 	void run();
 
-	//Tick the PPU, APU, and Timer
+	//Tick the PPU, APU, and Timer. Called once per M-Cycle
 	void tick_other_components();
 
 	int get_t_cycle_count();
+
+	bool get_cgb_mode();
+
+	bool double_speed_enabled;
 
 	//Request vblank interrupt
 	void int_vblank();
@@ -65,6 +67,11 @@ private:
 	Input input;
 
 	uint8_t OAM_DMA;
+
+	uint8_t KEY1;
+
+	//After a speed switch the cpu is halted for 2050 m-cycyles. This counter keeps track of how many cycles are left in that state
+	int speed_switch_halt;
 
 	int t_cycle_count;
 };

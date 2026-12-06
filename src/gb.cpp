@@ -12,8 +12,18 @@ GB::GB(Cartridge in_cart, TextureBuffer* emuScreenTexBuffer, SharedBool* isPower
 	input(),
 	isPowerOn(isPowerOn)
 {
-	OAM_DMA = 0xFF;
+	if (get_cgb_mode()) {
+		OAM_DMA = 0xFF;
+		KEY1 = 0x7E;
+	}
+	else {
+		OAM_DMA = 0;
+		KEY1 = 0xFF;
+	}
+	double_speed_enabled = false;
+	
 	t_cycle_count = 0;
+	speed_switch_halt = 0;
 }
 
 // Backwards-compatible constructor for tests that don't pass a SharedBool.
@@ -23,17 +33,37 @@ GB::GB(Cartridge in_cart, TextureBuffer* emuScreenTexBuffer) :
 }
 
 void GB::tick_other_components() {
-	//This is called after an M-Cycle so we need to tick ppu 4 T-cycles
-	for (int i = 0; i < 4; i++) {
-		t_cycle_count++;
+	t_cycle_count += 4;
+
+	int ppu_ticks = 4;
+	if (double_speed_enabled) {
+		ppu_ticks = 2;
+	}
+	for (int i = 0; i < ppu_ticks; i++) {
 		ppu.tick();
 	}
-	apu.tick();
-	timer.tick();
+	
+	if (double_speed_enabled) {
+		if (t_cycle_count % 8 == 0) {
+			apu.tick();
+		}
+	}
+	else {
+		apu.tick();
+	}
+	
+
+	if (speed_switch_halt == 0) {
+		timer.tick();
+	}
 }
 
 int GB::get_t_cycle_count() {
 	return t_cycle_count;
+}
+
+bool GB::get_cgb_mode() {
+	return cart.cgb_mode;
 }
 
 void GB::run() {

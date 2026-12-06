@@ -12,6 +12,7 @@ Cartridge::Cartridge() {
 	ram_bank_num = 0;
 	banking_mode = 0;
 	rom_bank_extra_bit = 0;
+	cgb_mode = false;
 }
 
 bool Cartridge::load_rom(char* filepath) {
@@ -44,6 +45,11 @@ bool Cartridge::load_rom(char* filepath) {
 
 	if (checksum != ROM[0x014D]) {
 		LOG_WARN("Failed header checksum");
+	}
+
+	//0x80 if compatible on dmg but supports cgb mode enhancements, 0xC0 if cgb exclusive
+	if (ROM[0x0143] == 0x80 || ROM[0x0143] == 0xC0) {
+		cgb_mode = true;
 	}
 
 	//Get RAM size
