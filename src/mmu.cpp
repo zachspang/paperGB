@@ -318,16 +318,16 @@ void MMU::write(uint16_t addr, uint8_t byte) {
 	}
 	else if (addr == 0xFF04) {
 		//Writing any byte resets the DIV register
-		gb->timer.DIV = 0;  
+		gb->timer.reset_div();  
 	}
 	else if (addr == 0xFF05) {
-		gb->timer.TIMA = byte;
+		gb->timer.write_TIMA(byte);
 	}
 	else if (addr == 0xFF06) {
-		gb->timer.TMA = byte;
+		gb->timer.write_TMA(byte);
 	}
 	else if (addr == 0xFF07) {
-		gb->timer.TAC = byte;
+		gb->timer.write_TAC(byte);
 	}
 	else if (addr == 0xFF0F) {
 		gb->cpu.interrupt_flag = byte | 0b11100000;

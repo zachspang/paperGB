@@ -26,5 +26,12 @@ private:
 	uint8_t TAC;
 
 	int div_cycle_counter;
-	int tima_cycle_counter;
+	bool overflow_pending;
+	//True during the M-cycle in which TIMA was just reloaded
+	bool reload_cycle;       
+	bool tima_signal();
+	void inc_tima();
+	void write_TIMA(uint8_t byte);
+	void write_TMA(uint8_t byte);
+	void write_TAC(uint8_t byte);
 };
