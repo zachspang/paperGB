@@ -162,48 +162,28 @@ void Cartridge::save() {
 }
 
 int Cartridge::get_rom_addr(uint16_t addr) {
+	int bank_mask = (rom_size / 0x4000) - 1;
+
 	switch (mbc_num) {
-	case 1:
+	case 1: {
 		if (addr < 0x4000) {
-			if (banking_mode == 1) {
-				//If > 5 bit bank number is not needed
-				if ((rom_size / 1024) / 16 < 32) {
-					return addr;
-				}
-				return (ram_bank_num << 19) + addr;
-			}
-			else {
-				return addr;
-			}
+			int bank0 = (banking_mode == 1) ? ((ram_bank_num << 5) & bank_mask) : 0;
+			return (bank0 << 14) + addr;
 		}
-		else {
-			//If > 5 bit bank number is not needed
-			if ((rom_size / 1024) / 16 < 32) {
-				return (rom_bank_num << 14) + (addr - 0x4000);
-			}
-			return (ram_bank_num << 19) + (rom_bank_num << 14) + (addr - 0x4000);
-		}
+		int bank = ((ram_bank_num << 5) | rom_bank_num) & bank_mask;
+		return (bank << 14) + (addr - 0x4000);
+	}
 	case 2:
-		if (addr < 0x4000) {
-			return addr;
-		}
-		else {
-			return (rom_bank_num << 14) + (addr - 0x4000);
-		}
-	case 3:
-		if (addr < 0x4000) {
-			return addr;
-		}
-		else {
-			return (rom_bank_num << 14) + (addr - 0x4000);
-		}
-	case 5:
-		if (addr < 0x4000) {
-			return addr;
-		}
-		else {
-			return (rom_bank_extra_bit << 22) + (rom_bank_num << 14) + (addr - 0x4000);
-		}
+	case 3: {
+		if (addr < 0x4000) return addr;
+		int bank = rom_bank_num & bank_mask;
+		return (bank << 14) + (addr - 0x4000);
+	}
+	case 5: {
+		if (addr < 0x4000) return addr;
+		int bank = ((rom_bank_extra_bit << 8) | rom_bank_num) & bank_mask;
+		return (bank << 14) + (addr - 0x4000);
+	}
 	default:
 		return addr;
 	}
@@ -278,7 +258,7 @@ void Cartridge::write_ROM(uint16_t addr, uint8_t byte) {
 		break;
 	case 2:
 		if (addr >= 0x0000 && addr <= 0x3FFF) {
-			if ((addr >> 8) == 0) {
+			if ((addr & 0x100) == 0) {
 				if ((byte & 0xF) == 0xA) {
 					RAM_enabled = true;
 				}
@@ -361,6 +341,10 @@ uint8_t Cartridge::read_RAM(uint16_t addr) {
 
 void Cartridge::write_RAM(uint16_t addr, uint8_t byte) {
 	if (RAM_enabled && addr - 0xA000 < ram_size) {
+		if (mbc_num == 3 && ram_bank_num > 0x7) {
+			LOG_WARN("Attempted write to unimplemented RTC registers");
+			return;
+		}
 		RAM[get_ram_addr(addr)] = byte;
 	}
 	else {
