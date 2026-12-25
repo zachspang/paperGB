@@ -419,8 +419,10 @@ void MMU::write(uint16_t addr, uint8_t byte) {
 	else if (addr == 0xFF46) {
 		gb->OAM_DMA = byte;
 		//DMA transfer
-		for (int i = 0; i <=  0x9F; i++) {
-			gb->ppu.OAM[i] = read_no_tick((byte << 8) + i);
+		uint16_t src = byte << 8;
+		if (!gb->get_cgb_mode() && src >= 0xE000) src -= 0x2000; //DMG: E000-FFFF reads as C000-DFFF
+		for (int i = 0; i <= 0x9F; i++) {
+			gb->ppu.OAM[i] = read_no_tick(src + i);
 		}
 	}
 	else if (addr == 0xFF47) {
