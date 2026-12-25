@@ -19,12 +19,13 @@ PPU::PPU(GB* in_gb, TextureBuffer* in_tex_buffer) :
 	//Set size to screen w * h * 4 bytes for RGBA
 	pixels.resize(160 * 144 * 4);
 
-	//Init pixels with green color
+	//Init pixels with green (DMG) or white (CGB)
+	bool init_cgb = gb->get_cgb_mode();
 	for (size_t i = 0; i < pixels.size(); i += 4)
 	{
-		pixels[i + 0] = 155;
-		pixels[i + 1] = 188;
-		pixels[i + 2] = 15;
+		pixels[i + 0] = init_cgb ? 255 : 155;
+		pixels[i + 1] = init_cgb ? 255 : 188;
+		pixels[i + 2] = init_cgb ? 255 : 15;
 		pixels[i + 3] = 255;
 	}
 
@@ -36,6 +37,8 @@ PPU::PPU(GB* in_gb, TextureBuffer* in_tex_buffer) :
 	lcd_status = 0x85;
 	bg_viewport_y = 0;
 	bg_viewport_x = 0;
+	temp_bg_viewport_y = 0;
+	temp_bg_viewport_x = 0;
 	ly = 0;
 	ly_comp = 0;
 	bg_palette = 0xFC;
@@ -176,23 +179,15 @@ bool PPU::lcd_control_read_bit(uint8_t bit_index) {
 
 void PPU::ly_write(uint8_t value) {
 	ly = value;
-	if (ly == ly_comp && lcd_status_read_bit(6)) {
-		lcd_status_write_bit(2, 1);
-		check_stat();
-	}
-	else {
-		lcd_status_write_bit(2, 0);
-	}
+	//Coincidence flag follows ly == ly_comp, the interrupt is gated by STAT bit 6 inside check_stat
+	lcd_status_write_bit(2, ly == ly_comp);
+	check_stat();
 }
 void PPU::ly_comp_write(uint8_t value) {
 	ly_comp = value;
-	if (ly == ly_comp && lcd_status_read_bit(6)) {
-		lcd_status_write_bit(2, 1);
-		check_stat();
-	}
-	else {
-		lcd_status_write_bit(2, 0);
-	}
+	//Coincidence flag follows ly == ly_comp, the interrupt is gated by STAT bit 6 inside check_stat
+	lcd_status_write_bit(2, ly == ly_comp);
+	check_stat();
 }
 
 uint8_t PPU::read_OAM(uint16_t addr) {
@@ -417,98 +412,81 @@ void PPU::draw_line() {
 	memset(bg_color_ids, 0, sizeof(bg_color_ids));
 	memset(bg_prio_flags, 0, sizeof(bg_prio_flags));
 
-	//If PPU enabled and bg/window enabled
-	if (lcd_control_read_bit(7) && (cgb || lcd_control_read_bit(0))) {
-		//Has the window conditions been true this scanline
-		bool win_drawn = false;
-		//Internal counter for what tile the window is on
-		uint8_t win_tile_x = 0;
-
-		//Which tilemap to use. Used to calculate map_address
-		bool tilemap;
-
-		//map_address == 0b11 (1 bit bg_tilemap) (5 bits tile y) (5 bits tile x)
-		//This also adjusts for the viewport scrolling
-		uint16_t map_address;
-
-		//BG map attributes (CGB only, VRAM bank 1 at the same address as the tile index)
-		//bit 7 priority, bit 6 y flip, bit 5 x flip, bit 3 tile data bank, bits 0-2 palette
-		uint8_t bg_attr;
-		uint8_t palette_num;
-
-		//Index of current tile
-		uint16_t tile_index;
-		//Row of the tile that is on this scanline (0-7), before any y flip
-		int tile_row;
-
-		//2 bytes that represent 8 pixels of the current scanline
-		uint8_t byte1;
-		uint8_t byte2;
-
-		for (int tile_x = 0; tile_x < 32; tile_x++) {
-			if (win_drawn || (lcd_control_read_bit(5) && wy_equals_ly && win_x <= 166 && (tile_x * 8) + 7 >= win_x)) {
-				//Draw window
-
-				win_drawn = true;
-				tilemap = lcd_control_read_bit(6);
-				map_address = 0b1100000000000 | (tilemap << 10) | (((win_line_counter / 8) % 32) << 5) | win_tile_x;
-				tile_row = win_line_counter % 8;
+	//If PPU enabled
+	if (lcd_control_read_bit(7)) {
+		if (!cgb && !lcd_control_read_bit(0)) {
+			//DMG with LCDC bit 0 clear: BG and window are blank (color 0, BGP is not applied)
+			for (int screen_x = 0; screen_x < 160; screen_x++) {
+				set_pixel_color(0, 0, screen_x, ly);
 			}
-			else {
-				//Draw backround
+		}
+		else {
+			//Has the window been drawn on this scanline
+			bool win_drawn = false;
 
-				tilemap = lcd_control_read_bit(3);
-				map_address = 0b1100000000000 | (tilemap << 10) | ((((ly + bg_viewport_y) / 8) % 32) << 5) | ((tile_x + (bg_viewport_x / 8)) % 32);
-				tile_row = (ly + bg_viewport_y) % 8;
-			}
+			for (int screen_x = 0; screen_x < 160; screen_x++) {
+				//map_address == 0b11 (1 bit tilemap) (5 bits tile y) (5 bits tile x)
+				uint16_t map_address;
+				//Row of the tile that is on this scanline (0-7), before any y flip
+				int tile_row;
+				//x of the pixel within its tile (0-7), before any x flip
+				int pixel_x;
 
-			//The tile index is always read from bank 0, the attributes from bank 1
-			tile_index = VRAM0[map_address];
-			bg_attr = cgb ? VRAM1[map_address] : 0;
-			palette_num = bg_attr & 0b111;
+				//The window starts at screen x = WX - 7 and is not affected by SCX
+				bool in_window = lcd_control_read_bit(5) && wy_equals_ly && win_x <= 166 && (screen_x + 7 >= win_x);
 
-			if (!lcd_control_read_bit(4) && tile_index < 128) {
-				tile_index += 256;
-			}
+				if (in_window) {
+					win_drawn = true;
+					int win_pixel_x = screen_x + 7 - win_x;
+					bool tilemap = lcd_control_read_bit(6);
+					map_address = 0x1800 | (tilemap << 10) | (((win_line_counter / 8) % 32) << 5) | ((win_pixel_x / 8) % 32);
+					tile_row = win_line_counter % 8;
+					pixel_x = win_pixel_x % 8;
+				}
+				else {
+					int bg_pixel_x = (screen_x + bg_viewport_x) & 0xFF;
+					bool tilemap = lcd_control_read_bit(3);
+					map_address = 0x1800 | (tilemap << 10) | ((((ly + bg_viewport_y) / 8) % 32) << 5) | (bg_pixel_x / 8);
+					tile_row = (ly + bg_viewport_y) % 8;
+					pixel_x = bg_pixel_x % 8;
+				}
 
-			//Y flip mirrors the row inside the tile
-			if (bg_attr & 0b01000000) {
-				tile_row = 7 - tile_row;
-			}
+				//The tile index is always read from bank 0, the attributes from bank 1
+				//bit 7 priority, bit 6 y flip, bit 5 x flip, bit 3 tile data bank, bits 0-2 palette
+				uint16_t tile_index = VRAM0[map_address];
+				uint8_t bg_attr = cgb ? VRAM1[map_address] : 0;
+				uint8_t palette_num = bg_attr & 0b111;
 
-			//Bit 3 picks which VRAM bank the tile data is fetched from
-			const uint8_t* tile_bank = (bg_attr & 0b00001000) ? VRAM1 : VRAM0;
-			bool xflip = (bg_attr & 0b00100000) != 0;
-			bool bg_prio = (bg_attr & 0b10000000) != 0;
+				if (!lcd_control_read_bit(4) && tile_index < 128) {
+					tile_index += 256;
+				}
 
-			byte1 = tile_bank[(tile_index * 0x10) + (tile_row * 2)];
-			byte2 = tile_bank[(tile_index * 0x10) + (tile_row * 2) + 1];
+				//Y flip mirrors the row inside the tile
+				if (bg_attr & 0b01000000) {
+					tile_row = 7 - tile_row;
+				}
 
-			//Draw 8 pixels of this tile
-			//pixel_x is the x value of the pixel within the tile 0-7
-			//internal_x is the internal x value of the pixel, can be beyond the screen bound
-			//screen_x is the position of the pixel on the screen
-			for (int pixel_x = 0; pixel_x < 8; pixel_x++) {
-				int internal_x = (tile_x * 8) + pixel_x;
-				int screen_x = (internal_x - (bg_viewport_x % 8));
+				//Bit 3 picks which VRAM bank the tile data is fetched from
+				const uint8_t* tile_bank = (bg_attr & 0b00001000) ? VRAM1 : VRAM0;
+				bool xflip = (bg_attr & 0b00100000) != 0;
+
+				uint8_t byte1 = tile_bank[(tile_index * 0x10) + (tile_row * 2)];
+				uint8_t byte2 = tile_bank[(tile_index * 0x10) + (tile_row * 2) + 1];
 
 				//X flip reverses which bit of the tile row each pixel reads
 				int bit = xflip ? pixel_x : (7 - pixel_x);
 				int color_id = (((byte2 >> bit) & 1) << 1) | ((byte1 >> bit) & 1);
 
-				// Store by screen position so the sprite pass can look it up directly
-				if (screen_x >= 0 && screen_x < 160) {
-					bg_color_ids[screen_x] = color_id;
-					bg_prio_flags[screen_x] = bg_prio;
-				}
+				//Stored by screen position so the object pass can look it up directly
+				bg_color_ids[screen_x] = color_id;
+				bg_prio_flags[screen_x] = (bg_attr & 0b10000000) != 0;
 
 				if (cgb) set_pixel_color_cgb(false, palette_num, color_id, screen_x, ly);
 				else     set_pixel_color(color_id, bg_palette, screen_x, ly);
 			}
-			if (win_drawn) win_tile_x++;
-		}
 
-		if (win_drawn) win_line_counter++;
+			if (win_drawn) win_line_counter++;
+		}
 	}
 
 	//If PPU and objects are enabled
