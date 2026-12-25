@@ -320,7 +320,7 @@ void PPU::tick() {
 	//When a mode should be done, its entire duration is executed in one cycle instead of executing each dot individually
 	switch (current_mode) {
 	case OAM_scan:
-		if (dot_count > DOTS_PER_OAM_SCAN) {
+		if (dot_count >= DOTS_PER_OAM_SCAN) {
 			dot_count = 0;
 			lcd_status_write_bit(0, 1);
 			lcd_status_write_bit(1, 1);
@@ -328,7 +328,7 @@ void PPU::tick() {
 		}
 		break;
 	case Draw:
-		if (dot_count > DOTS_PER_DRAW) {
+		if (dot_count >= DOTS_PER_DRAW) {
 			update_bg_viewports();
 			draw_line();
 
@@ -343,7 +343,7 @@ void PPU::tick() {
 		}
 		break;
 	case HBlank:
-		if (dot_count > DOTS_PER_HBLANK) {
+		if (dot_count >= DOTS_PER_HBLANK) {
 			ly_write(ly + 1);
 			dot_count = 0;
 
@@ -365,10 +365,10 @@ void PPU::tick() {
 		break;
 	case VBlank:
 		//During vblank 10 invisible lines are drawn
-		if (dot_count % 456 == 0) {
+		if (dot_count % 456 == 0 && dot_count < DOTS_PER_VBLANK) {
 			ly_write(ly + 1);
 		}
-		if (dot_count > DOTS_PER_VBLANK) {
+		if (dot_count >= DOTS_PER_VBLANK) {
 			render_frame();
 			ly_write(0);
 
