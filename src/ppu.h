@@ -22,6 +22,10 @@ public:
 	//Set when the SDL window is closed in NO_3D_MODE
 	bool window_closed = false;
 
+	bool HDMA_Pending;
+	int remaining_VDMA_blocks;
+	void do_VDMA_transfer();
+
 	//Can only write to bits 6-3
 	void lcd_status_write(uint8_t byte);
 	void lcd_control_write(uint8_t byte);
@@ -31,6 +35,9 @@ public:
 
 	uint8_t read_VRAM(uint16_t addr);
 	void write_VRAM(uint16_t addr, uint8_t byte);
+
+	uint8_t read_palette_ram(uint16_t addr, bool is_bg);
+	void write_palette_ram(uint16_t addr, uint8_t byte, bool is_bg);
 
 	void ly_comp_write(uint8_t value);
 
@@ -82,11 +89,25 @@ private:
 	uint8_t win_x;
 	uint8_t win_line_counter;
 	bool wy_equals_ly;
-	uint8_t VRAM[8 * 1024];
+	uint8_t VRAM0[8 * 1024];
+	uint8_t VRAM1[8 * 1024];
+	uint8_t* active_VRAM_Bank;
+	uint8_t VDMA_SRC_HIGH;
+	uint8_t VDMA_SRC_LOW;
+	uint8_t VDMA_DEST_HIGH;
+	uint8_t VDMA_DEST_LOW;
+	uint8_t VDMA_LEN;
+	uint8_t VBK;
+	uint8_t bg_palette_ram[64];
+	uint8_t object_palette_ram[64];
+	uint8_t BGPI;
+	uint8_t OBPI;
+	uint8_t OPRI;
 	uint8_t OAM[160];
 
 	void init_SDL();
 	void set_pixel_color(int id, uint8_t palette, int x, int y);
+	void set_pixel_color_cgb(bool is_obj, uint8_t palette_num, uint8_t color_id, int x, int y);
 	bool stat_line;
 	void check_stat();
 	void draw_line();

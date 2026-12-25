@@ -5,9 +5,18 @@
 MMU::MMU(GB* in_gb) :
 	gb(in_gb)
 {
+
+	memset(WRAM0, 0, sizeof(WRAM0));
 	memset(WRAM1, 0, sizeof(WRAM1));
 	memset(WRAM2, 0, sizeof(WRAM2));
+	memset(WRAM3, 0, sizeof(WRAM3));
+	memset(WRAM4, 0, sizeof(WRAM4));
+	memset(WRAM5, 0, sizeof(WRAM5));
+	memset(WRAM6, 0, sizeof(WRAM6));
+	memset(WRAM7, 0, sizeof(WRAM7));
 	memset(HRAM, 0, sizeof(HRAM));
+	WBK = 0xF8;
+	WRAMBankNum = WBK & 0b00000111;;
 }
 
 uint8_t MMU::read(uint16_t addr) {
@@ -26,10 +35,29 @@ uint8_t MMU::read_no_tick(uint16_t addr) {
 		return gb->cart.read_RAM(addr);
 	}
 	else if (addr >= 0xC000 && addr <= 0xCFFF) {
-		return WRAM1[addr - 0xC000];
+		return WRAM0[addr - 0xC000];
 	}
 	else if (addr >= 0xD000 && addr <= 0xDFFF) {
-		return WRAM2[addr - 0xD000];
+		if (gb->get_cgb_mode()) {
+			switch (WRAMBankNum) {
+			case 0:
+			case 1:
+				break;
+			case 2:
+				return WRAM2[addr - 0xD000];
+			case 3:
+				return WRAM3[addr - 0xD000];
+			case 4:
+				return WRAM4[addr - 0xD000];
+			case 5:
+				return WRAM5[addr - 0xD000];
+			case 6:
+				return WRAM6[addr - 0xD000];
+			case 7:
+				return WRAM7[addr - 0xD000];
+			}
+		}
+		return WRAM1[addr - 0xD000];
 	}
 	else if (addr >= 0xE000 && addr <= 0xFDFF) {
 		//Echo ram unimplemented
@@ -162,8 +190,66 @@ uint8_t MMU::read_no_tick(uint16_t addr) {
 	else if (addr == 0xFF4B) {
 		return gb->ppu.win_x;
 	}
+	else if (addr == 0xFF4C) {
+		if (gb->get_cgb_mode()) {
+			return 0b11111011;
+		}
+		return 0xFF;
+	}
 	else if (addr == 0xFF4D) {
-		return gb->KEY1;
+		if (gb->get_cgb_mode()) {
+			return gb->KEY1;
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF4F) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.VBK;
+		}
+		return 0xFE;
+	}
+	//VDMA SRC/DEST 0xFF51-0xFF54 write only
+	else if (addr == 0xFF55) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.VDMA_LEN;
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF68) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.BGPI;
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF69) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.read_palette_ram(gb->ppu.BGPI, true);
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF6A) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.OBPI;
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF6B) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.read_palette_ram(gb->ppu.OBPI, false);
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF6C) {
+		if (gb->get_cgb_mode()) {
+			return gb->ppu.OPRI;
+		}
+		return 0xFF;
+	}
+	else if (addr == 0xFF70) {
+		if (gb->get_cgb_mode()) {
+			return WBK;
+		}
+		return 0xFF;
 	}
 	else if (addr >= 0xFF80 && addr <= 0xFFFE) {
 		return HRAM[addr - 0xFF80];
@@ -191,10 +277,29 @@ void MMU::write(uint16_t addr, uint8_t byte) {
 		gb->cart.write_RAM(addr, byte);
 	}
 	else if (addr >= 0xC000 && addr <= 0xCFFF) {
-		WRAM1[addr - 0xC000] = byte;
+		WRAM0[addr - 0xC000] = byte;
 	}
 	else if (addr >= 0xD000 && addr <= 0xDFFF) {
-		WRAM2[addr - 0xD000] = byte;
+		if (gb->get_cgb_mode()) {
+			switch (WRAMBankNum) {
+			case 0:
+			case 1:
+				break;
+			case 2:
+				WRAM2[addr - 0xD000] = byte; return;
+			case 3:
+				WRAM3[addr - 0xD000] = byte; return;
+			case 4:
+				WRAM4[addr - 0xD000] = byte; return;
+			case 5:
+				WRAM5[addr - 0xD000] = byte; return;
+			case 6:
+				WRAM6[addr - 0xD000] = byte; return;
+			case 7:
+				WRAM7[addr - 0xD000] = byte; return;
+			}
+		}
+		WRAM1[addr - 0xD000] = byte;
 	}
 	else if (addr >= 0xFE00 && addr <= 0xFE9F) {
 		gb->ppu.write_OAM(addr, byte);
@@ -333,8 +438,97 @@ void MMU::write(uint16_t addr, uint8_t byte) {
 	else if (addr == 0xFF4B) {
 		gb->ppu.win_x = byte;
 	}
+	else if (addr == 0xFF4C) {
+		//SYS/KEY0 only writable by cgb bootrom
+	}
 	else if (addr == 0xFF4D) {
-		gb->KEY1 = byte;
+		if (gb->get_cgb_mode()) {
+			gb->KEY1 = (gb->KEY1 & 0xFE) | (byte & 1);
+		}
+	}
+	else if (addr == 0xFF4F) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.VBK = 0xFE | (byte & 1);
+			if (gb->ppu.VBK & 1) {
+				gb->ppu.active_VRAM_Bank = gb->ppu.VRAM1;
+			}
+			else {
+				gb->ppu.active_VRAM_Bank = gb->ppu.VRAM0;
+			}
+		}
+	}
+	else if (addr == 0xFF51) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.VDMA_SRC_HIGH = byte;
+		}
+	}
+	else if (addr == 0xFF52) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.VDMA_SRC_LOW = byte;
+		}
+	}
+	else if (addr == 0xFF53) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.VDMA_DEST_HIGH = byte;
+		}
+	}
+	else if (addr == 0xFF54) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.VDMA_DEST_LOW = byte;
+		}
+	}
+	else if (addr == 0xFF55) {
+		if (gb->get_cgb_mode()) {
+			//HDMA
+			if ((byte >> 7) & 1) {
+				gb->ppu.remaining_VDMA_blocks = (byte & 0x7F) + 1;
+				gb->ppu.VDMA_LEN = byte & 0x7F;
+				gb->ppu.HDMA_Pending = true;
+			}
+			//Cancel HDMA
+			else if (gb->ppu.HDMA_Pending) {
+				gb->ppu.HDMA_Pending = false;
+				gb->ppu.VDMA_LEN = 0x80 | ((gb->ppu.remaining_VDMA_blocks - 1) & 0x7F);
+			}
+			//GDMA
+			else {
+				gb->ppu.remaining_VDMA_blocks = (byte & 0x7F) + 1;
+				while(gb->ppu.remaining_VDMA_blocks > 0) { 
+					gb->ppu.do_VDMA_transfer();
+				}
+			}
+		}
+	}
+	else if (addr == 0xFF68) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.BGPI = byte;
+		}
+	}
+	else if (addr == 0xFF69) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.write_palette_ram(gb->ppu.BGPI, byte, true);
+		}
+	}
+	else if (addr == 0xFF6A) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.OBPI = byte;
+		}
+	}
+	else if (addr == 0xFF6B) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.write_palette_ram(gb->ppu.OBPI, byte, false);
+		}
+	}
+	else if (addr == 0xFF6C) {
+		if (gb->get_cgb_mode()) {
+			gb->ppu.OPRI = byte;
+		}
+	}
+	else if (addr == 0xFF70) {
+		if (gb->get_cgb_mode()) {
+			WBK = byte;
+			WRAMBankNum = WBK & 0b00000111;
+		}
 	}
 	else if (addr >= 0xFF80 && addr <= 0xFFFE) {
 		HRAM[addr - 0xFF80] = byte;

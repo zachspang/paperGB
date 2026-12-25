@@ -57,6 +57,13 @@ CPU::CPU(GB* in_gb) :
 }
 
 void CPU::tick() {
+    //Handle VDMA stall
+    if (gb->vdma_stall > 0) {
+        gb->tick_other_components();
+        gb->vdma_stall -= 1;
+        return;
+    }
+
     //Handle interrupts
     if (interrupt_master_enable) {
         uint8_t interrupt_addr = 0;

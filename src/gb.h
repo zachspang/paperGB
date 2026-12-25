@@ -33,6 +33,12 @@ public:
 	bool get_cgb_mode();
 
 	bool double_speed_enabled;
+	
+	//How many m cycles to stall cpu for VDMA
+	int vdma_stall;
+
+	//Forwarded MMU::read_no_tick used for VDMA
+	uint8_t read_no_tick(uint16_t addr);
 
 	//Request vblank interrupt
 	void int_vblank();

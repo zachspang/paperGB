@@ -21,7 +21,8 @@ GB::GB(Cartridge in_cart, TextureBuffer* emuScreenTexBuffer, SharedBool* isPower
 		KEY1 = 0xFF;
 	}
 	double_speed_enabled = false;
-	
+	vdma_stall = 0;
+
 	t_cycle_count = 0;
 	speed_switch_halt = 0;
 }
@@ -133,6 +134,9 @@ void GB::run() {
 	cart.save();
 }
 
+uint8_t GB::read_no_tick(uint16_t addr) {
+	return mmu.read_no_tick(addr);
+}
 
 void GB::int_vblank() {
 	cpu.interrupt_flag |= 0b1;
