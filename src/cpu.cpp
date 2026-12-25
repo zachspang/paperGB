@@ -65,44 +65,40 @@ void CPU::tick() {
     }
 
     //Handle interrupts
-    if (interrupt_master_enable) {
-        uint8_t interrupt_addr = 0;
-        if ((interrupt_enable & interrupt_flag & 0b1) != 0) {
-            interrupt_flag &= 0b11111110;
-            interrupt_addr = 0x40;
-        }
-        else if ((interrupt_enable & interrupt_flag & 0b10) != 0) {
-            interrupt_flag &= 0b11111101;
-            interrupt_addr = 0x48;
-        }
-        else if ((interrupt_enable & interrupt_flag & 0b100) != 0) {
-            interrupt_flag &= 0b11111011;
-            interrupt_addr = 0x50;
-        }
-        else if ((interrupt_enable & interrupt_flag & 0b1000) != 0) {
-            LOG_WARN("Serial interrupt requested without serial data transfer being implemented");
-            interrupt_flag &= 0b11110111;
-            interrupt_addr = 0x58;
-        }
-        else if ((interrupt_enable & interrupt_flag & 0b10000) != 0) {
-            interrupt_flag &= 0b11101111;
-            interrupt_addr = 0x60;
+    if (interrupt_master_enable && (interrupt_enable & interrupt_flag & 0b11111) != 0) {
+        halted = false;
+        gb->speed_switch_halt = 0;
+
+        //Disable IME
+        ei_scheduled = false;
+        interrupt_master_enable = false;
+
+        //Two wait cycles
+        gb->tick_other_components();
+        gb->tick_other_components();
+
+        //Push the high byte of PC. With SP = 0x0000 this writes IE ($FFFF)
+        SP.word--;
+        gb->mmu.write(SP.word, PC >> 8);
+
+        //Choose the interrupt only now, after the push may have changed IE/IF
+        uint8_t pending = interrupt_enable & interrupt_flag & 0b11111;
+        uint16_t vector = 0x0000;                 
+
+        if (pending != 0) {
+            int bit = 0;
+            while (((pending >> bit) & 1) == 0) bit++;   //lowest set bit = highest priority
+            interrupt_flag &= ~(1 << bit);
+            vector = 0x40 + bit * 8;
         }
 
-        if (interrupt_addr != 0) {
-            halted = false;
-            gb->speed_switch_halt = 0;
+        //Push the low byte of PC
+        SP.word--;
+        gb->mmu.write(SP.word, PC & 0xFF);
 
-            //Disable IME
-            ei_scheduled = false;
-            interrupt_master_enable = false;
-
-            //Two wait cycles
-            gb->tick_other_components();
-            gb->tick_other_components();
-
-            CALL(interrupt_addr);
-        }
+        //Setting PC takes the 5th M-cycle
+        gb->tick_other_components();
+        PC = vector;
     }
 
     //Set IME which isnt checked again until after the next instruction
